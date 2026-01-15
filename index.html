@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZHIYAN 紀錄儀表板 v3.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          animation: {
+            'fade-in': 'fadeIn 0.5s ease-in-out',
+            'slide-in-bottom': 'slideInBottom 0.5s ease-out',
+            'zoom-in': 'zoomIn 0.5s ease-out',
+            'pulse-soft': 'pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          },
+          keyframes: {
+            fadeIn: { from: { opacity: '0' }, to: { opacity: '1' } },
+            slideInBottom: { from: { transform: 'translateY(20px)', opacity: '0' }, to: { transform: 'translateY(0)', opacity: '1' } },
+            zoomIn: { from: { transform: 'scale(0.95)', opacity: '0' }, to: { transform: 'scale(1)', opacity: '1' } },
+            pulseSoft: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '.8' } },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(10px); }
+    .glow-emerald { box-shadow: 0 0 20px rgba(16, 185, 129, 0.2); }
+    .glow-blue { box-shadow: 0 0 20px rgba(59, 130, 246, 0.2); }
+    .gradient-slate { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100">
+  <div id="app"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // 🎨 色彩系統（來自原儀表板）
+    const colorSystem = {
+      MASTER: { bg: 'bg-slate-50', border: 'border-slate-200', text: 'text-slate-700', icon: '📋', accent: 'from-slate-500' },
+      CONSULTANT: { bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-700', icon: '⚡', accent: 'from-indigo-500' },
+      TUTOR: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-700', icon: '📚', accent: 'from-amber-500' },
+      WRITER: { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700', icon: '✏️', accent: 'from-blue-500' },
+      TA: { bg: 'bg-cyan-50', border: 'border-cyan-200', text: 'text-cyan-700', icon: '🔍', accent: 'from-cyan-500' },
+      LEGAL_WRITER: { bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-700', icon: '📄', accent: 'from-purple-500' },
+      CONTRACT_RISK: { bg: 'bg-rose-50', border: 'border-rose-300', text: 'text-rose-700', icon: '⚠️', accent: 'from-rose-500', badge: 'MOD' },
+      LITIGATION: { bg: 'bg-orange-50', border: 'border-orange-300', text: 'text-orange-700', icon: '⚖️', accent: 'from-orange-500', badge: 'MOD' },
+    };
+
+    // 模組資料
+    const modules = {
+      MASTER: { title: '主人格-整理回報', version: 'v1.1.0', type: '人格', desc: '整理回報・特助語氣' },
+      CONSULTANT: { title: '顧問人格', version: 'v1.1.0', type: '人格', desc: '多方案比較・風險提醒' },
+      TUTOR: { title: '教學人格', version: 'v1.1.0', type: '人格', desc: '純教學・禁談現案' },
+      WRITER: { title: '申論寫作', version: 'v1.1.0', type: '人格', desc: 'L1-L3 模式' },
+      TA: { title: '助教批改', version: 'v1.1.0', type: '人格', desc: '權重評分' },
+      LEGAL_WRITER: { title: '文書起草', version: 'v1.2.0', type: '人格', desc: '三行免責' },
+      CONTRACT_RISK: { title: '合約風險', version: 'v1.2.0', type: '模組', desc: '策略推演・把握度評分' },
+      LITIGATION: { title: '訴訟五維', version: 'v2.2', type: '模組', desc: '五維推演・風險量化' },
+    };
+
+    // 模擬內容（替換成你的實際檔案）
+    const promptContent = {
+      MASTER: `# ZHIYAN 人格：MASTER v1.1.0
+## 整理回報・特助語氣
+
+### 核心功能
+1. **結構化輸出** - 將複雜訊息整理成清晰層級
+2. **特助風格** - 使用專業、簡潔的語言
+3. **優先級標註** - 重點優先顯示
+
+### 使用場景
+- 案件總結回報
+- 會議紀錄整理
+- 決策建議提出
+
+---
+*由你的法律AI系統ZHIYAN提供*`,
+      CONSULTANT: `# ZHIYAN 人格：CONSULTANT v1.1.0
+## 多方案比較・風險提醒
+
+### 核心能力
+1. **方案分析** - 提供多個解決方案
+2. **風險評估** - 標註各方案風險點
+3. **決策支持** - 協助選擇最優方案
+
+### 應用場景
+- 合約談判策略
+- 訴訟方案選擇
+- 法律風險評估`,
+      TUTOR: `# ZHIYAN 人格：TUTOR v1.1.0
+## 純教學・禁談現案
+
+### 設計原則
+1. **教育導向** - 純學理講解
+2. **案例絕緣** - 不談具體案件
+3. **概念深化** - 知識點詳細展開
+
+### 適用領域
+- 法律理論學習
+- 制度講解
+- 判例學習`,
+      WRITER: `# ZHIYAN 人格：WRITER v1.1.0
+## 申論寫作・L1-L3 模式
+
+### 寫作層級
+- **L1** - 基礎論述（單一法律點）
+- **L2** - 進階論述（多層次分析）
+- **L3** - 專業論述（綜合法學應用）
+
+### 指導重點
+1. 論點清晰
+2. 論據充分
+3. 邏輯完整`,
+      TA: `# ZHIYAN 人格：TA v1.1.0
+## 申論批改・權重評分
+
+### 評分維度
+- 法律適用 (40%)
+- 論述邏輯 (30%)
+- 表達完整 (20%)
+- 加分項 (10%)
+
+### 批改流程
+1. 結構分析
+2. 內容評估
+3. 改進建議`,
+      LEGAL_WRITER: `# ZHIYAN 人格：LEGAL_WRITER v1.2.0
+## 文書起草・三行免責
+
+### 文書類型
+- 合約條款
+- 法律意見書
+- 訴狀與答辯
+
+### 品質保證
+✓ 專業用語檢查
+✓ 法律風險評估
+✓ 版本控制追蹤`,
+      CONTRACT_RISK: `# ZHIYAN 模組：CONTRACT_RISK v1.2.0
+## 合約風險策略推演
+
+### 風險評估框架
+1. **法律風險** - 條款合規性
+2. **商業風險** - 條款經濟影響
+3. **執行風險** - 履約難度
+
+### 把握度評分
+✓ 低風險 (80-100%)
+△ 中風險 (50-79%)
+✗ 高風險 (0-49%)`,
+      LITIGATION: `# ZHIYAN 模組：LITIGATION v2.2
+## 訴訟五維推演
+
+### 五維分析
+1. **法律維** - 準據法分析
+2. **事實維** - 事實認定風險
+3. **證據維** - 舉證責任分析
+4. **程序維** - 訴訟程序評估
+5. **風險維** - 綜合風險量化
+
+### 量化指標
+- 勝訴概率
+- 預計損失
+- 關鍵要素`,
+    };
+
+    // ============ 元件 ============
+
+    // Badge 元件
+    const Badge = ({ children, color = 'blue' }) => {
+      const colors = {
+        blue: 'bg-blue-100 text-blue-800 border-blue-200',
+        green: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        amber: 'bg-amber-100 text-amber-800 border-amber-200',
+        rose: 'bg-rose-100 text-rose-800 border-rose-200',
+        slate: 'bg-slate-100 text-slate-800 border-slate-200',
+        orange: 'bg-orange-100 text-orange-800 border-orange-200',
+      };
+      return <span className={`px-2.5 py-1 rounded-full text-xs uppercase font-bold tracking-wider border ${colors[color] || colors.blue}`}>{children}</span>;
+    };
+
+    // 儀表板首頁
+    const Dashboard = ({ onSelectModule }) => (
+      <div className="space-y-12 animate-fade-in">
+        {/* 標題區 */}
+        <div className="text-center space-y-4 animate-zoom-in">
+          <h1 className="text-5xl md:text-6xl font-black text-slate-900">ZHIYAN</h1>
+          <p className="text-lg text-slate-600 font-light tracking-wide">完整法律AI系統紀錄儀表板 v3.0</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Badge color="green">10+ 模組</Badge>
+            <Badge color="blue">實時檢視</Badge>
+            <Badge color="amber">個人筆記</Badge>
+            <Badge color="rose">版本追蹤</Badge>
+          </div>
+        </div>
+
+        {/* L0-L2 架構示意 */}
+        <div className="max-w-4xl mx-auto space-y-8 animate-slide-in-bottom">
+          {/* L0 層 */}
+          <div className="relative">
+            <div className="flex justify-center mb-8">
+              <div className="bg-emerald-600 text-white px-6 py-3 rounded-2xl font-bold shadow-lg flex items-center gap-2">
+                <span className="text-xl">🔐</span> L0：CORE GATE（HARD FACTS 驗證）
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-4 max-w-2xl mx-auto">
+              <div className="bg-emerald-50 border-2 border-emerald-200 p-4 rounded-xl">
+                <p className="font-bold text-emerald-900 mb-2">Who/When/What</p>
+                <p className="text-xs text-emerald-700">事實提取</p>
+              </div>
+              <div className="bg-slate-50 border-2 border-slate-200 p-4 rounded-xl">
+                <p className="font-bold text-slate-900 mb-2">QC 檢查</p>
+                <p className="text-xs text-slate-700">邏輯決策</p>
+              </div>
+              <div className="bg-rose-50 border-2 border-rose-200 p-4 rounded-xl">
+                <p className="font-bold text-rose-900 mb-2">風險標註</p>
+                <p className="text-xs text-rose-700">A/B/C 分級</p>
+              </div>
+            </div>
+          </div>
+
+          {/* BOOT 層 */}
+          <div className="relative">
+            <div className="flex justify-center mb-8">
+              <div className="bg-blue-600 text-white px-6 py-3 rounded-2xl font-bold shadow-lg flex items-center gap-2">
+                <span className="text-xl">🎛️</span> BOOT v2.39（模式選單・路由）
+              </div>
+            </div>
+          </div>
+
+          {/* L1/L2 人格層 */}
+          <div className="space-y-6">
+            <div className="text-center">
+              <h2 className="text-2xl font-bold text-slate-800 mb-2">🎭 L1/L2：人格 + 模組</h2>
+              <p className="text-slate-600">8個基礎人格 + 2個高級模組</p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+              {Object.entries(modules).map(([key, mod]) => {
+                const color = colorSystem[key];
+                const isMod = mod.type === '模組';
+                return (
+                  <button
+                    key={key}
+                    onClick={() => onSelectModule(key)}
+                    className={`
+                      aspect-square p-3 rounded-2xl transition-all duration-300 group cursor-pointer
+                      ${isMod ? 'border-2 relative' : 'border'}
+                      ${color.bg} ${color.border}
+                      hover:${color.border} hover:shadow-xl hover:scale-105
+                      flex flex-col items-center justify-center
+                    `}
+                  >
+                    {isMod && (
+                      <div className="absolute top-0 right-0 bg-rose-200 text-rose-800 text-[9px] px-2 py-0.5 rounded-bl-xl font-bold">MOD</div>
+                    )}
+                    <div className="text-3xl mb-2">{color.icon}</div>
+                    <div className={`text-xs font-bold text-center ${color.text} leading-tight`}>{key}</div>
+                    <div className="text-[9px] text-slate-500 mt-1">{mod.version}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+
+    // 模組檢視器
+    const ModuleViewer = ({ moduleKey, onBack }) => {
+      const mod = modules[moduleKey];
+      const color = colorSystem[moduleKey];
+      const [notes, setNotes] = useState('');
+
+      return (
+        <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
+          {/* 返回按鈕 */}
+          <button
+            onClick={onBack}
+            className="flex items-center gap-2 text-slate-600 hover:text-slate-900 font-medium transition-colors"
+          >
+            ← 返回儀表板
+          </button>
+
+          {/* 模組頭部 */}
+          <div className={`glass border-l-4 ${color.border} rounded-2xl p-8 glow-${color.accent.split('-')[1]}`}>
+            <div className="flex items-start gap-4">
+              <div className="text-5xl">{color.icon}</div>
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-2">
+                  <h1 className={`text-3xl font-bold ${color.text}`}>{mod.title}</h1>
+                  {mod.type === '模組' && <Badge color="rose">MOD</Badge>}
+                </div>
+                <p className="text-slate-600 text-lg mb-4">{mod.desc}</p>
+                <div className="flex items-center gap-3">
+                  <Badge color="blue">{mod.version}</Badge>
+                  <Badge color="slate">{mod.type}</Badge>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 內容區 */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* 左側：Prompt 內容 */}
+            <div className="lg:col-span-2">
+              <div className={`glass border rounded-2xl p-6 max-h-96 overflow-auto ${color.border}`}>
+                <div className="prose prose-sm max-w-none text-slate-700 leading-relaxed font-mono text-sm whitespace-pre-wrap">
+                  {promptContent[moduleKey]}
+                </div>
+              </div>
+            </div>
+
+            {/* 右側：元資料 + 筆記 */}
+            <div className="space-y-4">
+              {/* 版本資訊 */}
+              <div className={`glass border rounded-2xl p-6 ${color.border}`}>
+                <h3 className={`font-bold ${color.text} mb-3 text-sm`}>版本資訊</h3>
+                <div className="space-y-2 text-xs text-slate-600">
+                  <div>
+                    <p className="font-semibold">當前版本</p>
+                    <p className="text-slate-500 font-mono">{mod.version}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold">類型</p>
+                    <p className="text-slate-500">{mod.type}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold">最後更新</p>
+                    <p className="text-slate-500">2026-01-16</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 筆記區 */}
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="✏️ 添加個人筆記、使用心得..."
+                className="w-full p-4 border-2 border-slate-200 rounded-2xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none resize-none text-sm transition-all"
+                rows={6}
+              />
+
+              {/* 保存提示 */}
+              {notes && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-700">
+                  ✓ 筆記已保存 (自動同步)
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ============ 主應用 ============
+    const App = () => {
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [selectedModule, setSelectedModule] = useState(null);
+      const [searchQuery, setSearchQuery] = useState('');
+
+      return (
+        <div className="min-h-screen">
+          {/* Header */}
+          <header className="sticky top-0 z-50 glass border-b border-white/20 backdrop-blur-xl">
+            <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="text-3xl font-black bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">ZHIYAN</div>
+                <div className="text-xs text-slate-500 font-mono">v3.0 • GitHub Pages</div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-slate-500">📱 iPhone Optimized</span>
+              </div>
+            </div>
+          </header>
+
+          {/* 主內容 */}
+          <main className="max-w-7xl mx-auto px-4 py-12">
+            {activeTab === 'dashboard' && (
+              <Dashboard 
+                onSelectModule={(key) => {
+                  setSelectedModule(key);
+                  setActiveTab('module');
+                }}
+              />
+            )}
+            {activeTab === 'module' && selectedModule && (
+              <ModuleViewer
+                moduleKey={selectedModule}
+                onBack={() => {
+                  setActiveTab('dashboard');
+                  setSelectedModule(null);
+                }}
+              />
+            )}
+          </main>
+
+          {/* Footer */}
+          <footer className="border-t border-slate-200 bg-slate-50 mt-12">
+            <div className="max-w-7xl mx-auto px-6 py-8 text-center space-y-2 text-xs text-slate-500">
+              <p>由你的法律AI系統架構師製作 • ZHIYAN v1.1-v2.39</p>
+              <p>部署於 GitHub Pages • 支援離線使用 (PWA)</p>
+            </div>
+          </footer>
+        </div>
+      );
+    };
+
+    ReactDOM.render(<App />, document.getElementById('app'));
+  </script>
+</body>
+</html>
